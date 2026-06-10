@@ -1954,8 +1954,8 @@ todo_app_notifications</pre>
     } else {
       resultsEl.innerHTML =
         `<div class="sr-header">${matches.length} result${matches.length > 1 ? 's' : ''}</div>` +
-        matches.map(m => `
-          <div class="sr-item" onclick="navigate('${m.id}'); searchInput.value=''">
+        matches.map((m, idx) => `
+          <div class="sr-item" onclick="if(typeof pendo!=='undefined'){pendo.track('search_result_selected',{query:'${q.replace(/'/g, "\\'")}',selectedPageId:'${m.id}',selectedPageTitle:'${m.title.replace(/'/g, "\\'")}',selectedPageSection:'${m.section.replace(/'/g, "\\'")}',resultPosition:${idx + 1},totalResults:${matches.length}});}navigate('${m.id}'); searchInput.value=''">
             <span class="sr-icon">${m.icon}</span>
             <div>
               <div class="sr-title">${m.title}</div>
@@ -1965,6 +1965,17 @@ todo_app_notifications</pre>
         `).join('');
     }
     resultsEl.classList.add('visible');
+
+    // Pendo Track Event: documentation_searched
+    if (typeof pendo !== 'undefined') {
+      pendo.track('documentation_searched', {
+        query: q,
+        resultsCount: matches.length,
+        matchedPageIds: matches.map(m => m.id).join(','),
+        hasResults: matches.length > 0,
+        searchIndex_size: searchIndex.length
+      });
+    }
   });
 
   searchInput.addEventListener('keydown', e => {
@@ -1988,6 +1999,21 @@ todo_app_notifications</pre>
   function copyCode(btn) {
     const pre = btn.closest('.code-block').querySelector('pre');
     navigator.clipboard.writeText(pre.textContent).then(() => {
+      // Pendo Track Event: code_snippet_copied
+      if (typeof pendo !== 'undefined') {
+        const allCodeBlocks = Array.from(document.querySelectorAll('.code-block'));
+        const currentBlock = btn.closest('.code-block');
+        const activePage = document.querySelector('.page.active');
+        const pageId = activePage ? activePage.id.replace('page-', '') : 'unknown';
+        const pageTitle = activePage ? (activePage.querySelector('h1, h2') || {}).textContent || pageId : pageId;
+        pendo.track('code_snippet_copied', {
+          codeContent: pre.textContent.substring(0, 200),
+          pageId: pageId,
+          pageTitle: pageTitle,
+          codeBlockIndex: allCodeBlocks.indexOf(currentBlock),
+          contentLength: pre.textContent.length
+        });
+      }
       btn.textContent = 'Copied!';
       btn.classList.add('copied');
       setTimeout(() => {
